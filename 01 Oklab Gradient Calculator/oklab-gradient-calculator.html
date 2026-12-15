@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Визуальный конструктор градиентов со сравнением RGB и Oklab, экспортом HEX, CSS и JSON и темной темой." />
+<meta name="theme-color" id="themeColor" content="#f3f4f6" />
+<title>Oklab Gradient — конструктор градиентов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&amp;family=Onest:wght@500;700&amp;display=swap" rel="stylesheet" />
+<script>
+try {
+    if (localStorage.getItem("oklab-gradient-theme") === "dark") document.documentElement.dataset.theme = "dark";
+} catch (error) {}
+</script>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app">
+    <header class="app-header">
+        <div>
+            <h1>Конструктор градиента Oklab</h1>
+            <p class="subtitle">Сравнивайте линейный RGB и перцепционный Oklab, настраивайте многоцветные переходы и переносите готовые цвета в свой проект.</p>
+        </div>
+        <div class="header-actions">
+            <button class="button button-primary" id="generateGradient" type="button" title="Создать случайный градиент из 3–12 цветов, включая белый">
+                <img class="icon" src="i/icon-generate.svg" alt="" />
+                Сгенерировать градиент
+            </button>
+            <button class="button button-secondary" id="clearGradient" type="button" title="Вернуть градиент #FFFFFF → #000000">
+                <img class="icon" src="i/icon-clear.svg" alt="" />
+                Очистить градиент
+            </button>
+            <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Включить темную тему">
+                <img class="icon theme-icon theme-icon-moon" src="i/icon-moon.svg" alt="" />
+                <img class="icon theme-icon theme-icon-sun" src="i/icon-sun.svg" alt="" />
+                <span id="themeLabel">Темная</span>
+                <span class="theme-track" aria-hidden="true"><span class="theme-thumb"></span></span>
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <section class="workspace card" aria-labelledby="editorTitle">
+            <div class="section-heading">
+                <h2 id="editorTitle">Цветовая линейка</h2>
+                <div class="editor-actions">
+                    <button class="button button-secondary" id="undoAction" type="button" aria-label="Отменить" title="Нет более ранних действий для отмены">
+                        <img class="icon" src="i/icon-undo.svg" alt="" />
+                        <span class="button-label">Отменить</span>
+                    </button>
+                    <button class="button button-secondary" id="redoAction" type="button" aria-label="Вернуть" title="Нет более новых действий для повтора">
+                        <img class="icon" src="i/icon-redo.svg" alt="" />
+                        <span class="button-label">Вернуть</span>
+                    </button>
+                    <button class="button button-secondary" id="quantizeStops" type="button" aria-label="Квантовать" title="Округлить все позиции до целых процентов">
+                        <img class="icon" src="i/icon-quantize.svg" alt="" />
+                        <span class="button-label">Квантовать</span>
+                    </button>
+                    <button class="button button-primary" id="addStop" type="button" aria-label="Добавить цвет" title="Добавить белый цвет в отмеченное место">
+                        <img class="icon" src="i/icon-add.svg" alt="" />
+                        <span class="button-label">Добавить цвет</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="history-notice" id="historyNotice" role="status" aria-live="polite" hidden></div>
+
+            <div class="gradient-panel">
+                <div class="gradient-meta"><span class="gradient-name">Линейный RGB</span><span class="gradient-tag">sRGB channels</span></div>
+                <div class="preview-frame" title="Удерживайте кнопку мыши для предпросмотра под углом 45°">
+                    <canvas id="linearCanvas" role="img" aria-label="Градиент с линейной интерполяцией каналов sRGB">Ваш браузер не поддерживает предпросмотр canvas.</canvas>
+                    <div class="color-tooltip" id="linearColorTooltip" aria-hidden="true" hidden><span>sRGB</span><strong>#FFFFFF</strong></div>
+                    <div class="gradient-indicator" id="linearIndicator" aria-hidden="true" hidden></div>
+                </div>
+            </div>
+            <div class="gradient-panel" data-space="oklab">
+                <div class="gradient-meta"><span class="gradient-name">Oklab</span><span class="gradient-tag">perceptual</span></div>
+                <div class="preview-frame" title="Удерживайте кнопку мыши для предпросмотра под углом 45°">
+                    <canvas id="gradientCanvas" role="img" aria-label="Градиент с интерполяцией в Oklab">Ваш браузер не поддерживает предпросмотр canvas.</canvas>
+                    <div class="color-tooltip" id="oklabColorTooltip" aria-hidden="true" hidden><span>Oklab</span><strong>#FFFFFF</strong></div>
+                    <div class="gradient-indicator" id="oklabIndicator" aria-hidden="true" hidden></div>
+                </div>
+            </div>
+
+            <div class="stop-track" id="stopTrack" aria-label="Цвета градиента">
+                <div class="track-line" aria-hidden="true"></div>
+            </div>
+            <div class="scale" aria-hidden="true"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+            <p class="editor-help">Перетаскивайте точки или используйте ← →. Шаг — 0,1%, с Shift — 1%. Двойной клик по свободному месту линейки добавляет белый цвет.</p>
+            <div class="virtual-notice" id="virtualNotice" hidden></div>
+
+            <div class="stops-list-heading">
+                <h3 class="stops-list-title">Все цвета</h3>
+                <span class="stops-list-hint">Выбирайте цвет из палитры, задавайте HEX и позицию для каждой точки</span>
+            </div>
+            <ul class="stops-list" id="stopsList" aria-label="Все цвета градиента"></ul>
+        </section>
+
+        <section class="results card" aria-labelledby="resultsTitle">
+            <div class="section-heading">
+                <h2 id="resultsTitle">Данные градиента</h2>
+            </div>
+
+            <div class="stats">
+                <div class="stat"><span class="stat-label">Цветов в градиенте</span><strong class="stat-value" id="stopCount">2</strong></div>
+                <div class="stat"><span class="stat-label">Виртуальные цвета</span><strong class="stat-value" id="virtualCount">0</strong></div>
+                <div class="stat"><span class="stat-label">Всего цветов</span><strong class="stat-value" id="colorCount">—</strong></div>
+                <div class="stat"><span class="stat-label">Дискретизация позиции</span><strong class="stat-value">0,1%</strong></div>
+            </div>
+
+            <div class="output-toolbar">
+                <div class="output-tabs" id="outputTabs" role="tablist" aria-label="Формат результата">
+                    <button class="tab" id="tab-short" type="button" role="tab" data-format="short" aria-selected="true" aria-controls="outputPanel">Кратко</button>
+                    <button class="tab" id="tab-full" type="button" role="tab" data-format="full" aria-selected="false" aria-controls="outputPanel" tabindex="-1">Все цвета</button>
+                    <button class="tab" id="tab-cssFull" type="button" role="tab" data-format="cssFull" aria-selected="false" aria-controls="outputPanel" tabindex="-1">CSS Full</button>
+                    <button class="tab" id="tab-cssShort" type="button" role="tab" data-format="cssShort" aria-selected="false" aria-controls="outputPanel" tabindex="-1">CSS Short</button>
+                    <button class="tab" id="tab-jsonFull" type="button" role="tab" data-format="jsonFull" aria-selected="false" aria-controls="outputPanel" tabindex="-1">JSON Full</button>
+                    <button class="tab" id="tab-jsonShort" type="button" role="tab" data-format="jsonShort" aria-selected="false" aria-controls="outputPanel" tabindex="-1">JSON Short</button>
+                </div>
+                <div class="output-actions">
+                    <label class="name-toggle" for="colorNamesToggle">
+                        <span>Названия цветов</span>
+                        <span class="switch-control">
+                            <input id="colorNamesToggle" type="checkbox" role="switch" aria-label="Добавлять английские названия цветов" />
+                            <span class="switch-ui" aria-hidden="true"></span>
+                        </span>
+                    </label>
+                    <button class="button button-secondary" id="downloadJson" type="button" hidden>
+                        <img class="icon" src="i/icon-download.svg" alt="" />
+                        Скачать JSON
+                    </button>
+                </div>
+            </div>
+
+            <div id="outputPanel" role="tabpanel" aria-labelledby="tab-short">
+                <label class="output-label" id="outputLabel" for="output">Опорные, виртуальные и промежуточные точки</label>
+                <textarea id="output" readonly spellcheck="false"></textarea>
+            </div>
+            <div class="output-footer">
+                <span class="output-meta" id="outputMeta"></span>
+                <button class="button button-secondary" id="copyOutput" type="button">
+                    <img class="icon" src="i/icon-copy.svg" alt="" />
+                    Скопировать
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="app-footer">
+        Расчеты выполняются локально в браузере.
+        <span>Матрицы Oklab — <a href="https://bottosson.github.io/posts/oklab/" target="_blank" rel="noreferrer">Björn Ottosson</a></span>
+    </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="color-names.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
